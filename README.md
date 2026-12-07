@@ -12,6 +12,10 @@ Go Keyless is an implementation Cloudflare's [Keyless SSL](https://blog.cloudfla
 
 Instructions for installing Go Keyless from `.deb` and `.rpm` packages can be found at [https://pkg.cloudflare.com](https://pkg.cloudflare.com/). Packages and binaries are also available from [Github Releases](https://github.com/cloudflare/gokeyless/releases), with the caveat that there's no auto update mechanism built in.
 
+### Building from Source
+
+Building from source requires Go 1.27.3 or newer (see `go.mod`). Release binaries are not built in FIPS 140-3 mode. To build one that is, set `GOFIPS140` (see https://go.dev/doc/security/fips140). Use a validated snapshot such as `GOFIPS140=v1.0.0` if you need a CMVP-validated module.
+
 ## Key Management
 
 The Keyless SSL server is a TLS server and therefore requires cryptographic keys. All requests are mutually authenticated, so both the client and the server need a TLS 1.2 compatible key pair. The client must present a client certificate that can be verified against the CA that the keyless server is configured to use. This process can be automated using a Cloudflare API token (set `api_token` / `KEYLESS_API_TOKEN`) scoped `Zone > SSL and Certificates > Edit` - see the [documentation](https://developers.cloudflare.com/ssl/keyless-ssl/) for examples. The legacy Origin CA Service Key (`origin_ca_api_key` / `KEYLESS_ORIGIN_CA_API_KEY`) is still accepted but deprecated.

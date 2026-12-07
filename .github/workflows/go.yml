@@ -13,14 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go: [stable, oldstable]
+        # "go.mod" tests the minimum version declared in go.mod; "stable" tests
+        # the latest release.
+        go: [go.mod, stable]
     steps:
       - uses: actions/checkout@v6
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go }}
+          # Empty inputs are treated as unset by setup-go.
+          go-version: ${{ matrix.go != 'go.mod' && matrix.go || '' }}
+          go-version-file: ${{ matrix.go == 'go.mod' && 'go.mod' || '' }}
       - run: go install github.com/ory/go-acc@latest
       - run: go-acc -o coverage.txt ./... -- -race -tags integration
       - run: make test-trust
@@ -32,7 +36,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: stable
+          go-version-file: go.mod
       - run: sudo apt-get update && sudo apt-get install -y softhsm2
       - run: sudo cp -r tests/testdata/tokens/* /var/lib/softhsm/tokens
       - run: go install github.com/ory/go-acc@latest
@@ -47,7 +51,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go }}
+          go-version-file: go.mod
       - name: Install golint
         run: go install ./vendor/golang.org/x/lint/golint
       - name: Go Lint
@@ -71,9 +75,10 @@ jobs:
       - name: Fix git ownership
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Install Go 1.24.1
+      - name: Install Go 1.27.3
         run: |
-          curl -sL https://go.dev/dl/go1.24.1.linux-amd64.tar.gz -o /tmp/go.tar.gz
+          curl -sL https://go.dev/dl/go1.27.3.linux-amd64.tar.gz -o /tmp/go.tar.gz
+          echo "65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40  /tmp/go.tar.gz" | sha256sum -c -
           tar -C /usr/local -xzf /tmp/go.tar.gz
           rm /tmp/go.tar.gz
           ln -s /usr/local/go/bin/go /usr/local/bin/go
