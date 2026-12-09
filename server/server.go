@@ -73,11 +73,11 @@ func NewServer(config *ServeConfig, cert tls.Certificate, keylessCA *x509.CertPo
 			ClientCAs:    keylessCA,
 			ClientAuth:   tls.RequireAndVerifyClientCert,
 			Certificates: []tls.Certificate{cert},
+			// CipherSuites applies to TLS 1.2 only; TLS 1.3 cipher suites are not configurable in Go.
 			CipherSuites: []uint16{
 				tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
 				tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 			},
-			MaxVersion: tls.VersionTLS12,
 		},
 		keys:              NewDefaultKeystore(),
 		dispatcher:        rpc.NewServer(),
@@ -115,6 +115,7 @@ func (s *Server) Config() *ServeConfig {
 }
 
 // TLSConfig returns the Server's TLS configuration.
+// Modify the returned config only before Serve; e.g. set MaxVersion to tls.VersionTLS12 to disable TLS 1.3.
 func (s *Server) TLSConfig() *tls.Config {
 	return s.tlsConfig
 }
@@ -842,7 +843,7 @@ func (s *Server) spawn(l net.Listener, c net.Conn) {
 
 	s.listeners[l][tconn] = struct{}{}
 	s.mtx.Unlock()
-	log.Debugf("%s: serving", connStr)
+	log.Debugf("%s: serving (%s, %s)", connStr, tls.VersionName(connState.Version), connState.CurveID)
 	handler := &handler{
 		name:     connStr,
 		s:        s,

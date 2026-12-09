@@ -62,6 +62,8 @@ type Config struct {
 	Port        int `yaml:"port" mapstructure:"port"`
 	MetricsPort int `yaml:"metrics_port" mapstructure:"metrics_port"`
 
+	TLSMaxVersion string `yaml:"tls_max_version" mapstructure:"tls_max_version"`
+
 	PidFile string `yaml:"pid_file" mapstructure:"pid_file"`
 
 	CurrentTime string `yaml:"current_time" mapstructure:"current_time"`
@@ -87,6 +89,7 @@ var (
 	privateKeyDirs  string
 	privateKeyFiles string
 	currentTime     time.Time
+	tlsMaxVersion   uint16
 
 	configFile       string
 	manualMode       bool
@@ -130,6 +133,7 @@ func init() {
 	viper.SetDefault("port", 2407)
 	flagset.Int("metrics-port", 0, "Port for key server to serve /metrics")
 	viper.SetDefault("metrics_port", 2406)
+	flagset.String("tls-max-version", "", "Maximum TLS version for keyless client connections (1.2 or 1.3; default: 1.3)")
 	flagset.String("pid-file", "", "File to store PID of running server")
 	flagset.String("current-time", "", "Current time used for certificate validation (for testing only)")
 	flagset.Bool("tracing-enabled", false, "")
@@ -190,6 +194,11 @@ func initConfig() error {
 		if err != nil {
 			return fmt.Errorf("invalid time format for --current-time")
 		}
+	}
+
+	var err error
+	if tlsMaxVersion, err = parseTLSVersion(config.TLSMaxVersion); err != nil {
+		return fmt.Errorf("invalid value for --tls-max-version: %w", err)
 	}
 
 	for _, store := range config.PrivateKeyStores {
@@ -336,6 +345,9 @@ func runMain() error {
 	if !currentTime.IsZero() {
 		s.TLSConfig().Time = func() time.Time { return currentTime }
 	}
+	if tlsMaxVersion != 0 {
+		s.TLSConfig().MaxVersion = tlsMaxVersion
+	}
 
 	keys, err := initKeyStore(config.PrivateKeyStores...)
 	if err != nil {
@@ -363,6 +375,22 @@ func runMain() error {
 		log.Critical(s.MetricsListenAndServe(net.JoinHostPort("", strconv.Itoa(config.MetricsPort))))
 	}()
 	return s.ListenAndServe(net.JoinHostPort("", strconv.Itoa(config.Port)))
+}
+
+// parseTLSVersion converts a user-supplied TLS version string into a
+// crypto/tls version constant. An empty string returns 0, which leaves the Go
+// default (currently TLS 1.3) in place.
+func parseTLSVersion(s string) (uint16, error) {
+	switch strings.TrimSpace(s) {
+	case "":
+		return 0, nil
+	case "1.2":
+		return tls.VersionTLS12, nil
+	case "1.3":
+		return tls.VersionTLS13, nil
+	default:
+		return 0, fmt.Errorf("unsupported TLS version %q (valid values: 1.2, 1.3)", s)
+	}
 }
 
 func initKeyStore(privateKeyStores ...PrivateKeyStoreConfig) (server.Keystore, error) {
