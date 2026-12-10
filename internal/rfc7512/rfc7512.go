@@ -215,5 +215,7 @@ func LoadPKCS11Signer(pk11uri *PKCS11URI) (crypto.Signer, error) {
 		return nil, fmt.Errorf("not found")
 	}
 
-	return signer, nil
+	// Some tokens reject ECDSA digests shorter than the key size (e.g. SHA-256
+	// with P-384 on AWS CloudHSM); pad them in a signature-preserving way.
+	return wrapECDSADigestPadding(signer), nil
 }
