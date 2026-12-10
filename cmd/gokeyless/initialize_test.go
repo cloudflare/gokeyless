@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -232,4 +233,31 @@ func Test_deriveBaseURL(t *testing.T) {
 		deriveBaseURL("https://api.cloudflare.com/client/v4/certificates"))
 	require.Equal(t, "http://127.0.0.1:8080", deriveBaseURL("http://127.0.0.1:8080"))
 	require.Equal(t, "", deriveBaseURL(""))
+}
+
+func Test_parseTLSVersion(t *testing.T) {
+	tests := []struct {
+		in      string
+		want    uint16
+		wantErr bool
+	}{
+		{in: "", want: 0},
+		{in: "1.2", want: tls.VersionTLS12},
+		{in: "1.3", want: tls.VersionTLS13},
+		{in: " 1.2 ", want: tls.VersionTLS12},
+		{in: "1.1", wantErr: true},
+		{in: "tls1.3", wantErr: true},
+		{in: "abc", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			got, err := parseTLSVersion(tt.in)
+			if tt.wantErr {
+				require.ErrorContains(t, err, "valid values: 1.2, 1.3")
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
 }

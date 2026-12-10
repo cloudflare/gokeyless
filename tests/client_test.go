@@ -7,12 +7,15 @@ import (
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/asn1"
 	"errors"
 	"fmt"
 	"math/big"
+	"net"
 	"runtime"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,7 +25,9 @@ import (
 	"golang.org/x/crypto/ed25519"
 
 	"github.com/cloudflare/gokeyless/client"
+	keylessconn "github.com/cloudflare/gokeyless/conn"
 	"github.com/cloudflare/gokeyless/protocol"
+	"github.com/cloudflare/gokeyless/server"
 )
 
 func (s *IntegrationTestSuite) TestConnect() {
@@ -62,6 +67,95 @@ func (s *IntegrationTestSuite) TestBlacklist() {
 
 	_, err = s.remote.Dial(blc)
 	require.Error(err, "was able to dial blacklisted server")
+}
+
+// pingOverTLS wraps an established TLS connection in a keyless protocol
+// connection and checks that a ping round-trips, proving application data
+// flows after the handshake (including any post-handshake messages such as
+// TLS 1.3 session tickets).
+func pingOverTLS(require *require.Assertions, tlsConn *tls.Conn) {
+	kc := keylessconn.NewConn(tlsConn)
+	defer func() { _ = kc.Close() }()
+
+	// The client side must drive reads itself; stop once the connection closes.
+	go func() {
+		for {
+			if err := kc.DoRead(); err != nil {
+				return
+			}
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	require.NoError(kc.Ping(ctx, []byte("Hello!")))
+}
+
+// TestTLSVersionAndKeyExchange checks the negotiated TLS version and key
+// exchange group between the client and server, both with default settings
+// and when the server is capped at TLS 1.2.
+func (s *IntegrationTestSuite) TestTLSVersionAndKeyExchange() {
+	s.Run("default", func() {
+		require := require.New(s.T())
+
+		cfg := s.client.Config.Clone()
+		cfg.ServerName = "localhost"
+		addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(s.serverPort))
+		tlsConn, err := tls.Dial("tcp", addr, cfg)
+		require.NoError(err)
+		defer func() { _ = tlsConn.Close() }()
+
+		state := tlsConn.ConnectionState()
+		require.Equal(uint16(tls.VersionTLS13), state.Version, "unexpected TLS version")
+		// Expects Go's default key exchange groups (fails under GODEBUG=tlsmlkem=0).
+		require.Equal(tls.X25519MLKEM768, state.CurveID, "unexpected key exchange group")
+
+		pingOverTLS(require, tlsConn)
+	})
+
+	s.Run("maxversion-1.2", func() {
+		require := require.New(s.T())
+
+		// Start a separate server capped at TLS 1.2 so the suite server's
+		// configuration is left untouched.
+		config := server.DefaultServeConfig().WithSignTimeout(s.timeout).WithSignRetryCount(s.retryCount)
+		tls12Server, err := server.NewServerFromFile(config, serverCert, serverKey, keylessCA)
+		require.NoError(err)
+		tls12Server.TLSConfig().Time = fixedCurrentTime
+		tls12Server.TLSConfig().MaxVersion = tls.VersionTLS12
+		tls12Server.SetKeystore(s.keys)
+
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(err)
+		listening := make(chan struct{})
+		go func() {
+			close(listening)
+			_ = tls12Server.Serve(l) // returns an Accept error once Close is called
+		}()
+		<-listening
+		defer func() { require.NoError(shutdownServer(tls12Server, 2*time.Second)) }()
+
+		addr := l.Addr().String()
+
+		cfg := s.client.Config.Clone()
+		cfg.ServerName = "localhost"
+		tlsConn, err := tls.Dial("tcp", addr, cfg)
+		require.NoError(err)
+		defer func() { _ = tlsConn.Close() }() // covers early assertion failures; pingOverTLS also closes
+		state := tlsConn.ConnectionState()
+		require.Equal(uint16(tls.VersionTLS12), state.Version, "unexpected TLS version")
+		pingOverTLS(require, tlsConn)
+
+		// A client that insists on TLS 1.3 cannot connect to a TLS 1.2-only server.
+		cfg13 := s.client.Config.Clone()
+		cfg13.ServerName = "localhost"
+		cfg13.MinVersion = tls.VersionTLS13
+		tlsConn13, err := tls.Dial("tcp", addr, cfg13)
+		if err == nil {
+			_ = tlsConn13.Close()
+		}
+		require.Error(err, "TLS 1.3-only client connected to a TLS 1.2-only server")
+	})
 }
 
 var ptxt = []byte("Hello!")

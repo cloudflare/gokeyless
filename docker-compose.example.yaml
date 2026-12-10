@@ -23,6 +23,8 @@ services:
       - KEYLESS_PORT=2407
       - KEYLESS_METRICS_PORT=2406
       - KEYLESS_PRIVATE_KEY_DIRS=/gokeyless/config
+      # Optionally cap keyless client connections at TLS 1.2 (default: 1.3):
+      # - KEYLESS_TLS_MAX_VERSION=1.2
     ports:
       - "2406:2406"
       - "2407:2407"
