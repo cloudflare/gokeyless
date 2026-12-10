@@ -97,12 +97,12 @@ lint:
 
 .PHONY: test
 test:
-	GODEBUG=cgocheck=2 go test -tags pkcs11 -v -coverprofile=coverage.txt -covermode=atomic -race ./...
-	GODEBUG=cgocheck=2 go test -tags pkcs11 -v -coverprofile=coverage.txt -covermode=atomic -race ./tests -args -softhsm2
+	GOEXPERIMENT=cgocheck2 go test -tags pkcs11 -v -coverprofile=coverage.txt -covermode=atomic -race ./...
+	GOEXPERIMENT=cgocheck2 go test -tags pkcs11 -v -coverprofile=coverage.txt -covermode=atomic -race ./tests -args -softhsm2
 
 .PHONY: test-nohsm
 test-nohsm:
-	GODEBUG=cgocheck=2 go test -v -coverprofile=coverage.txt -covermode=atomic -race ./...
+	GOEXPERIMENT=cgocheck2 go test -v -coverprofile=coverage.txt -covermode=atomic -race ./...
 
 .PHONY: test-trust
 test-trust: gokeyless
@@ -120,7 +120,7 @@ release-github:
 		-v /var/run/docker.sock:/var/run/docker.sock \
 		-w /go/tmp \
 		--env GITHUB_TOKEN \
-		ghcr.io/goreleaser/goreleaser-cross:latest --clean
+		ghcr.io/goreleaser/goreleaser-cross:v1.27.3 --clean
 
 
 .PHONY: snapshot
@@ -128,5 +128,5 @@ snapshot:
 	docker run --rm --privileged -v $(PWD):/go/tmp \
 		-v /var/run/docker.sock:/var/run/docker.sock \
 		-w /go/tmp \
-		ghcr.io/goreleaser/goreleaser-cross:latest --clean --snapshot --skip publish
+		ghcr.io/goreleaser/goreleaser-cross:v1.27.3 --clean --snapshot --skip publish
 
