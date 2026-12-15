@@ -109,8 +109,9 @@ func TestNonMLDSAOps(t *testing.T) {
 		OpEd25519Sign, OpECDSASignSHA256, OpRSASignSHA256, OpRSAPSSSignSHA256,
 		OpRSADecrypt, OpPing, OpError, Op(0x00),
 		// 0x19 was a provisional ML-DSA value and must no longer be one; 0x40
-		// and 0x44 are unused neighbours inside the reserved ML-DSA range.
-		Op(0x19), Op(0x40), Op(0x44),
+		// and 0x46 are unused neighbours inside the reserved ML-DSA range.
+		// 0x44 and 0x45 are the MTC opcodes, see TestMTCOps.
+		Op(0x19), Op(0x40), Op(0x46),
 	} {
 		require.False(op.IsMLDSASign(), "%s should not be an ML-DSA op", op)
 		require.Zero(MLDSASignatureSize(op), "%s should have no ML-DSA signature size", op)
@@ -121,7 +122,27 @@ func TestNonMLDSAOps(t *testing.T) {
 	require.Equal("OpEd25519Sign", OpEd25519Sign.String())
 	require.Equal("ed25519", OpEd25519Sign.Type())
 	require.Equal("Op(25)", Op(0x19).String())
-	require.Equal("Op(68)", Op(0x44).String())
+	require.Equal("Op(70)", Op(0x46).String())
+}
+
+func TestMTCOps(t *testing.T) {
+	require := require.New(t)
+	for _, tt := range []struct {
+		op   Op
+		name string
+	}{
+		{OpMLDSA44DeriveMTC, "OpMLDSA44DeriveMTC"},
+		{OpMLDSA44SignMTC, "OpMLDSA44SignMTC"},
+	} {
+		require.Equal(tt.name, tt.op.String())
+		require.Equal("mldsa", tt.op.Type())
+		// The CF1 sign and key-size helpers must not pick these up.
+		require.False(tt.op.IsMLDSASign())
+		require.Zero(MLDSASignatureSize(tt.op))
+		require.Zero(MLDSAPublicKeySize(tt.op))
+	}
+	require.Equal(Op(0x44), OpMLDSA44DeriveMTC)
+	require.Equal(Op(0x45), OpMLDSA44SignMTC)
 }
 
 // bigOp returns an operation whose encoding exceeds paddedLength, so that no

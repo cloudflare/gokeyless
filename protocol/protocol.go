@@ -111,8 +111,9 @@ const (
 	// OpCustom requests a custom operation that can be defined by a function set in the server configuration
 	OpCustom Op = 0x24
 
-	// Opcodes 0x40-0x4F are reserved for ML-DSA. The payload must be the
-	// 130- or 146-byte TLS 1.3 server CertificateVerify signed content.
+	// Opcodes 0x40-0x4F are reserved for ML-DSA. For the sign opcodes the
+	// payload must be the 130- or 146-byte TLS 1.3 server CertificateVerify
+	// signed content.
 
 	// OpMLDSA44Sign signs with ML-DSA-44 (TLS sigalg 0x0904).
 	OpMLDSA44Sign Op = 0x41
@@ -120,6 +121,17 @@ const (
 	OpMLDSA65Sign Op = 0x42
 	// OpMLDSA87Sign signs with ML-DSA-87 (TLS sigalg 0x0906).
 	OpMLDSA87Sign Op = 0x43
+
+	// OpMLDSA44DeriveMTC returns the ML-DSA-44 public key for the key wrapped
+	// in the Merkle Tree Certificate pack carried in the Supplemental payload
+	// item. It has no payload. The gokeyless server does not implement it and
+	// returns ErrBadOpcode.
+	OpMLDSA44DeriveMTC Op = 0x44
+	// OpMLDSA44SignMTC signs the TLS 1.3 server CertificateVerify content in
+	// the payload with the ML-DSA-44 key wrapped in the Merkle Tree Certificate
+	// pack carried in the Supplemental payload item. The gokeyless server does
+	// not implement it and returns ErrBadOpcode.
+	OpMLDSA44SignMTC Op = 0x45
 
 	// OpPing indicates a test message which will be echoed with opcode changed to OpPong.
 	OpPing Op = 0xF1
@@ -147,7 +159,7 @@ func (op Op) Type() string {
 		return "other"
 	case OpEd25519Sign:
 		return "ed25519"
-	case OpMLDSA44Sign, OpMLDSA65Sign, OpMLDSA87Sign:
+	case OpMLDSA44Sign, OpMLDSA65Sign, OpMLDSA87Sign, OpMLDSA44DeriveMTC, OpMLDSA44SignMTC:
 		return "mldsa"
 	default:
 		return "unknown"
