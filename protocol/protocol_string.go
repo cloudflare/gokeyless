@@ -78,6 +78,8 @@ func _() {
 	_ = x[OpMLDSA44Sign-65]
 	_ = x[OpMLDSA65Sign-66]
 	_ = x[OpMLDSA87Sign-67]
+	_ = x[OpMLDSA44DeriveMTC-68]
+	_ = x[OpMLDSA44SignMTC-69]
 	_ = x[OpPing-241]
 	_ = x[OpPong-242]
 	_ = x[OpResponse-240]
@@ -89,7 +91,7 @@ const (
 	_Op_name_1 = "OpECDSASignMD5SHA1OpECDSASignSHA1OpECDSASignSHA224OpECDSASignSHA256OpECDSASignSHA384OpECDSASignSHA512OpEd25519Sign"
 	_Op_name_2 = "OpSealOpUnsealOpRPCOpCustom"
 	_Op_name_3 = "OpRSAPSSSignSHA256OpRSAPSSSignSHA384OpRSAPSSSignSHA512"
-	_Op_name_4 = "OpMLDSA44SignOpMLDSA65SignOpMLDSA87Sign"
+	_Op_name_4 = "OpMLDSA44SignOpMLDSA65SignOpMLDSA87SignOpMLDSA44DeriveMTCOpMLDSA44SignMTC"
 	_Op_name_5 = "OpResponseOpPingOpPong"
 	_Op_name_6 = "OpError"
 )
@@ -99,7 +101,7 @@ var (
 	_Op_index_1 = [...]uint8{0, 18, 33, 50, 67, 84, 101, 114}
 	_Op_index_2 = [...]uint8{0, 6, 14, 19, 27}
 	_Op_index_3 = [...]uint8{0, 18, 36, 54}
-	_Op_index_4 = [...]uint8{0, 13, 26, 39}
+	_Op_index_4 = [...]uint8{0, 13, 26, 39, 57, 73}
 	_Op_index_5 = [...]uint8{0, 10, 16, 22}
 )
 
@@ -117,7 +119,7 @@ func (i Op) String() string {
 	case 53 <= i && i <= 55:
 		i -= 53
 		return _Op_name_3[_Op_index_3[i]:_Op_index_3[i+1]]
-	case 65 <= i && i <= 67:
+	case 65 <= i && i <= 69:
 		i -= 65
 		return _Op_name_4[_Op_index_4[i]:_Op_index_4[i+1]]
 	case 240 <= i && i <= 242:
@@ -141,11 +143,11 @@ const _ComplianceRegion_name = "ComplianceRegionFedRAMPHigh"
 var _ComplianceRegion_index = [...]uint8{0, 27}
 
 func (i ComplianceRegion) String() string {
-	i -= 1
-	if i >= ComplianceRegion(len(_ComplianceRegion_index)-1) {
-		return "ComplianceRegion(" + strconv.FormatInt(int64(i+1), 10) + ")"
+	if i < 1 || i > 1 {
+		return "ComplianceRegion(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
-	return _ComplianceRegion_name[_ComplianceRegion_index[i]:_ComplianceRegion_index[i+1]]
+	idx := uint64(i) - 1
+	return _ComplianceRegion_name[_ComplianceRegion_index[idx]:_ComplianceRegion_index[idx+1]]
 }
 func _() {
 	// An "invalid array index" compiler error signifies that the constant values have changed.
@@ -159,9 +161,9 @@ const _CertUsageType_name = "CertUsageServiceServer"
 var _CertUsageType_index = [...]uint8{0, 22}
 
 func (i CertUsageType) String() string {
-	idx := int(i) - 1
-	if i < 1 || idx >= len(_CertUsageType_index)-1 {
+	if i < 1 || i > 1 {
 		return "CertUsageType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := uint64(i) - 1
 	return _CertUsageType_name[_CertUsageType_index[idx]:_CertUsageType_index[idx+1]]
 }

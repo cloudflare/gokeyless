@@ -75,6 +75,8 @@ The following opcodes are supported in the opcode item:
     0x41 - operation: ML-DSA-44 sign (TLS sigalg 0x0904)
     0x42 - operation: ML-DSA-65 sign (TLS sigalg 0x0905)
     0x43 - operation: ML-DSA-87 sign (TLS sigalg 0x0906)
+    0x44 - operation: ML-DSA-44 derive public key from a Merkle Tree Certificate pack
+    0x45 - operation: ML-DSA-44 sign with a key from a Merkle Tree Certificate pack
 
 Ed25519 sign requires an Ed25519 key; otherwise cryptography failure (0x01).
 
@@ -87,6 +89,21 @@ Other payloads return format error (0x07); a key of the wrong parameter set
 returns cryptography failure (0x01). The response is the raw pure ML-DSA
 signature (empty context). ML-DSA keys are only used with the ML-DSA opcodes;
 other sign opcodes return cryptography failure (0x01).
+
+### Merkle Tree Certificate opcodes
+
+The gokeyless server does not implement 0x44 and 0x45 and returns bad opcode
+(0x05); they are for other keyless servers. Both carry a Merkle Tree
+Certificate pack in the Supplemental payload item (0x14) and select the
+ML-DSA-44 key wrapped in it.
+
+* 0x44 (derive) has no payload. The response is the raw 1312-byte ML-DSA-44
+  public key.
+* 0x45 (sign) takes the same 130 or 146-byte CertificateVerify content as 0x41.
+  The response is the raw 2420-byte pure ML-DSA signature (empty context).
+
+The certificate usage item (0x18) must not be combined with the Supplemental
+payload item, so these opcodes never carry it.
 
 ### Certificate usage item
 
@@ -104,7 +121,8 @@ On a key operation (RSA decrypt or any sign opcode):
   keystore lacks certificate usage support, the server returns key not found (0x02).
 
 Other opcodes ignore the item. Older servers skip the unknown tag and use their
-normal key lookup, and return bad opcode (0x05) for 0x41-0x43.
+normal key lookup, and return bad opcode (0x05) for 0x41-0x43. The gokeyless server returns bad
+opcode for 0x44 and 0x45.
 
 Responses contain a header with a matching ID and only two items:
 
