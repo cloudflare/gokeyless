@@ -77,8 +77,8 @@ func ParsePKCS11URI(uri string) (*PKCS11URI, error) {
 	var pAttrs, qAttrs []string
 
 	// Separate the scheme name, path, and query attributes:
-	uri = strings.Split(uri, "pkcs11:")[1]
-	parts := strings.Split(uri, "?")
+	uri = strings.TrimPrefix(uri, "pkcs11:")
+	parts := strings.SplitN(uri, "?", 2)
 	pAttrs = strings.Split(parts[0], ";")
 	if len(parts) > 1 {
 		qAttrs = strings.Split(parts[1], "&")
@@ -86,14 +86,14 @@ func ParsePKCS11URI(uri string) (*PKCS11URI, error) {
 
 	// Parse the path attributes:
 	for _, attr := range pAttrs {
-		parts := strings.Split(attr, "=")
+		parts := strings.SplitN(attr, "=", 2)
 		if len(parts) != 2 {
 			return nil, fmt.Errorf("error parsing pkcs11 attribute %q: invalid format", parts[0])
 		}
 		parts[0] = strings.Trim(parts[0], " \n\t\r")
 		parts[1] = strings.Trim(parts[1], " \n\t\r")
 
-		value, err := url.QueryUnescape(parts[1])
+		value, err := url.PathUnescape(parts[1])
 		if err != nil {
 			return nil, fmt.Errorf("error parsing pkcs11 attribute %q: %w", parts[0], err)
 		}
@@ -138,14 +138,14 @@ func ParsePKCS11URI(uri string) (*PKCS11URI, error) {
 
 	// Parse the query attributes:
 	for _, attr := range qAttrs {
-		parts := strings.Split(attr, "=")
+		parts := strings.SplitN(attr, "=", 2)
 		if len(parts) != 2 {
 			return nil, fmt.Errorf("error parsing pkcs11 attribute %q: invalid format", parts[0])
 		}
 		parts[0] = strings.Trim(parts[0], " \n\t\r")
 		parts[1] = strings.Trim(parts[1], " \n\t\r")
 
-		value, err := url.QueryUnescape(parts[1])
+		value, err := url.PathUnescape(parts[1])
 		if err != nil {
 			return nil, fmt.Errorf("error parsing pkcs11 attribute %q: %w", parts[0], err)
 		}
