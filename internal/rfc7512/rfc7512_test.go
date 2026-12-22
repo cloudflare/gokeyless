@@ -36,3 +36,32 @@ func TestParsePKCS11URI(t *testing.T) {
 		}
 	}
 }
+
+// RFC 7512 only gives "%" a special meaning inside a value, so the other
+// characters it allows unescaped must reach the PKCS#11 module unchanged.
+func TestParsePKCS11URIKeepsUnescapedCharacters(t *testing.T) {
+	uri := "pkcs11:token=a+b;object=k=v%20w?module-path=/a/b.so&pin-value=1+2=3?4%2B5"
+	pk11uri, err := ParsePKCS11URI(uri)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "a+b"; pk11uri.Token != want {
+		t.Errorf("token: got %q, want %q", pk11uri.Token, want)
+	}
+	if want := "k=v w"; string(pk11uri.Object) != want {
+		t.Errorf("object: got %q, want %q", pk11uri.Object, want)
+	}
+	if want := "1+2=3?4+5"; pk11uri.PinValue != want {
+		t.Errorf("pin-value: got %q, want %q", pk11uri.PinValue, want)
+	}
+}
+
+func TestParsePKCS11URIKeepsPlusInPIN(t *testing.T) {
+	pk11uri, err := ParsePKCS11URI("pkcs11:token=t?module-path=/a/b.so&pin-value=12+34")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "12+34"; pk11uri.PinValue != want {
+		t.Errorf("pin-value: got %q, want %q", pk11uri.PinValue, want)
+	}
+}
